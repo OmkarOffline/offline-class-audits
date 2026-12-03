@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Audit Scores | Artium Academy</title>
-<link rel="stylesheet" href="styles.css?v=20261014a">
+<link rel="stylesheet" href="styles.css?v=20261203a">
 </head>
 <body>
 
@@ -72,8 +72,8 @@
   <div id="content"></div>
 </main>
 
-<script src="config.js?v=20261014a"></script>
-<script src="common.js?v=20261014a"></script>
+<script src="config.js?v=20261203a"></script>
+<script src="common.js?v=20261203a"></script>
 <script>
 const ANY = "__all";
 let ctx = null;
@@ -260,6 +260,7 @@ async function load() {
     const out = await new Promise((resolve, reject) =>
       App.ensureFresh(() => App.api("audits", {}).then(resolve, reject)));
     allAudits = out.audits || [];
+    noteCorrections = out.corrections || {};
     refresh();
   } catch (e) {
     $("content").innerHTML = `<div class="card empty">Couldn't load audits: ${esc(e.message)}</div>`;
@@ -522,6 +523,7 @@ function renderAudit(a, open) {
       </summary>
       <div class="body">
         <div class="meta">${esc(a.totalScore)} / ${esc(a.maxPossible)} points · ${esc(a.learnersPresent)} learner${a.learnersPresent == 1 ? "" : "s"} present</div>
+        ${ctx.canView ? shareBar(a) : ""}
         ${referral}
         <div class="note"><b>Top strength</b>${esc(a.topStrength)}</div>
         <div class="note"><b>Top area to improve</b>${esc(a.topImprove)}</div>
@@ -529,6 +531,301 @@ function renderAudit(a, open) {
       </div>
     </details>`;
 }
+
+/* ---------------- share insights ---------------- */
+// Turns the auditor's notes into a short "learnings" email for other teachers. No AI: the page keeps the most
+// specific notes (times, pieces, moments in class, reasons), drops generic ones ("Yes", "Na", "Done"), and
+// picks up to SHARE_PICK_PER_GROUP per group, one per checklist section.
+const canShare = () => !!ctx && ctx.people.some(p => SHARE_INSIGHTS_BY.includes(p.name));
+const auditKey = a => [a.date, a.batchTime, a.teacher, a.centre, a.auditor].join("|");
+const auditByKey = {};
+
+const GENERIC_NOTES = new Set(["yes", "no", "na", "n a", "nil", "none", "done", "yes done", "not done", "ok", "okay", "ok done",
+  "good", "very good", "fine", "nice", "great", "excellent", "average", "poor", "satisfactory", "observed", "not observed",
+  "not applicable", "yes observed", "good job", "well done", "all good", "as expected", "correct", "proper", "properly",
+  "partially", "partly", "sometimes", "always", "never", "yes good", "no not observed", "not seen", "seen", "same", "nothing"]);
+const RE_NUMBER = /\d/;
+const RE_MUSIC = /\b(rag(a|am)?|tal(a|am)|swar(a|am|as)?|s(h)?ruti|varnam|alankar\w*|geeth?am|kriti|krithi|keerthan\w*|sarali|janta|sargam|scales?|chords?|strum\w*|rhythm|tempo|metronome|pitch|octave|notes?|songs?|composition|piece|lesson|exercises?|revis\w*|warm.?up|breathing|posture|lyrics?|melody|beats?)\b/i;
+const RE_ACTION = /\b(ask\w*|sang|sing\w*|play\w*|correct\w*|demonstrat\w*|explain\w*|skipp\w*|mov\w*|appreciat\w*|prais\w*|gave|given|check\w*|wait\w*|ignor\w*|repeat\w*|start\w*|end\w*|late|stopp\w*|help\w*|guid\w*|encourag\w*|scold\w*|shout\w*|next)\b/i;
+const RE_CAUSE = /\b(because|so that|instead|without|but|while|when|if|until|before|after)\b/i;
+
+const normNote = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function isGenericNote(note, parameter) {
+  const n = normNote(note);
+  if (!n || GENERIC_NOTES.has(n) || n.replace(/[^a-z]/g, "").length < 3) return true;
+  const words = n.split(" ");
+  // A short note with a garbled word ("Not wve8") isn't usable.
+  if (words.length <= 3 && words.some(w => /[a-z]\d|\d[a-z]/.test(w))) return true;
+  // A note that only repeats the question.
+  const p = new Set(normNote(parameter).split(" "));
+  if (words.length >= 3 && words.filter(w => p.has(w)).length / words.length >= 0.8) return true;
+  return false;
+}
+function noteSignals(note) {
+  const words = normNote(note).split(" ").filter(Boolean).length;
+  const why = [];
+  let s = Math.min(words, 20) / 20 * 3;
+  if (RE_NUMBER.test(note)) { s += 1.5; why.push("Includes a time or number"); }
+  if (RE_MUSIC.test(note)) { s += 1.5; why.push("Names a piece or technique"); }
+  if (RE_ACTION.test(note)) { s += 1.5; why.push("Describes a moment in class"); }
+  if (RE_CAUSE.test(note)) { s += 1; why.push("Explains why"); }
+  if (words < 3) { s -= 1.5; why.push("Short note"); }
+  return { s, why };
+}
+let noteCorrections = {};   // learned spelling fixes ("finded" → "found"), from the Note corrections tab
+function applyCorrections(t) {
+  return String(t || "").replace(/[A-Za-z']+/g, w => {
+    const r = noteCorrections[w.toLowerCase()];
+    if (!r) return w;
+    return /^[A-Z]/.test(w) ? r.charAt(0).toUpperCase() + r.slice(1) : r;
+  });
+}
+/** Light tidy-up only: learned spelling fixes, spacing, capital letter, full stop. The auditor's words stay as they are. */
+function tidyNote(t) {
+  t = applyCorrections(t).replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").replace(/([,;])(?=\S)/g, "$1 ").trim();
+  if (!t) return t;
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?"')]$/.test(t) ? t : t + ".";
+}
+
+function pickInsights(a) {
+  const cands = [], generic = [];
+  (a.items || []).forEach(it => {
+    if (isNA(it.rating) || it.rating === "" || it.rating == null) return;
+    const param = (ITEM_BY_ID[it.id] || {}).p || it.parameter || "";
+    const note = String(it.evidence || "").trim();
+    if (isGenericNote(note, param)) { if (note) generic.push(note); return; }
+    const r = String(it.rating), group = r === "2" ? "good" : "improve";
+    const sig = noteSignals(note);
+    const score = sig.s + (r === "0" ? 2 : r === "1" ? 1 : 1);
+    const info = INSIGHT_TEXT[it.id] || {};
+    cands.push({ key: it.id, section: it.id[0], group, score, label: info.label || param, text: tidyNote(note), orig: tidyNote(note),
+      action: group === "improve" ? (info.action || "") : "", why: ["Rated " + r, ...sig.why] });
+  });
+  [["topStrength", "good", "Key strength", "Auditor's top strength"], ["topImprove", "improve", "Key area to improve", "Auditor's top area to improve"]]
+    .forEach(([f, group, label, tag]) => {
+      const note = String(a[f] || "").trim();
+      if (isGenericNote(note, "")) { if (note) generic.push(note); return; }
+      const sig = noteSignals(note);
+      cands.push({ key: f, section: "", group, score: sig.s + 3, label, text: tidyNote(note), orig: tidyNote(note), action: "", why: [tag, ...sig.why] });
+    });
+  // Drop near-duplicate notes (same words), keeping the higher-scoring one.
+  cands.sort((x, y) => y.score - x.score);
+  const seen = [];
+  const uniq = cands.filter(c => {
+    const w = new Set(normNote(c.text).split(" "));
+    const dup = seen.some(o => { const inter = [...w].filter(x => o.has(x)).length; return inter / Math.max(w.size, o.size) >= 0.8; });
+    seen.push(w); return !dup;
+  });
+  ["good", "improve"].forEach(g => {
+    const used = new Set(); let n = 0;
+    uniq.filter(c => c.group === g).forEach(c => {
+      c.picked = n < SHARE_PICK_PER_GROUP && (!c.section || !used.has(c.section));
+      if (c.picked) { n++; if (c.section) used.add(c.section); }
+    });
+  });
+  const counts = {};
+  generic.forEach(g => { const k = g.trim(); counts[k] = (counts[k] || 0) + 1; });
+  return { points: uniq, generic: Object.entries(counts).sort((x, y) => y[1] - x[1]), genericCount: generic.length,
+           noteCount: (a.items || []).filter(it => String(it.evidence || "").trim()).length + ["topStrength", "topImprove"].filter(f => String(a[f] || "").trim()).length };
+}
+
+let share = null;   // { a, points, generic, genericCount, noteCount, recipients:Set, named, editing, view, showGeneric, busy, sent }
+function openShare(key) {
+  const a = auditByKey[key]; if (!a) return;
+  share = { a, ...pickInsights(a), recipients: new Set(), named: false, editing: null, view: "edit", showGeneric: false, showOthers: false };
+  let root = $("shareRoot");
+  if (!root) { root = document.createElement("div"); root.id = "shareRoot"; document.body.appendChild(root); }
+  document.body.classList.add("modal-open");
+  renderShare();
+}
+function closeShare() {
+  share = null; const r = $("shareRoot"); if (r) r.innerHTML = "";
+  document.body.classList.remove("modal-open");
+}
+const shareTeachers = () => TEACHERS.filter(t => !(share && t.name === share.a.teacher && t.centre === share.a.centre));
+function sharePayload(preview) {
+  const a = share.a, pick = g => share.points.filter(p => p.group === g && p.picked);
+  return {
+    preview: !!preview, auditKey: auditKey(a), teacher: a.teacher, centre: a.centre, city: a.city || (centreOf(a.centre) || {}).city || "",
+    course: a.course, batchType: a.batchType, date: a.date, named: share.named,
+    points: { good: pick("good").map(p => ({ label: p.label, text: p.text })),
+              improve: pick("improve").map(p => ({ label: p.label, text: p.text, action: p.action })) },
+    recipients: [...share.recipients],
+    // Edits teach the system spelling fixes for next time.
+    edits: share.points.filter(p => p.picked && p.text !== p.orig).map(p => ({ orig: p.orig, text: p.text }))
+  };
+}
+
+function renderShare() {
+  const root = $("shareRoot"); if (!root || !share) return;
+  const a = share.a, S = share;
+  const picked = S.points.filter(p => p.picked).length;
+  const rec = S.recipients.size;
+  const pointHtml = p => {
+    const i = S.points.indexOf(p);
+    if (S.editing === i) return `<div class="b editing" data-i="${i}">
+        <span class="cb ${p.picked ? "on" : ""}" data-act="toggle">${p.picked ? "✓" : ""}</span>
+        <span class="txt edit-fields">
+          <label class="sr" for="shL${i}">Heading</label><input id="shL${i}" class="sh-in" value="${esc(p.label)}" data-f="label">
+          <label class="sr" for="shT${i}">Point</label><textarea id="shT${i}" class="sh-in" rows="2" data-f="text">${esc(p.text)}</textarea>
+          ${p.group === "improve" ? `<label class="sh-in-k" for="shA${i}">Recommended action</label><textarea id="shA${i}" class="sh-in" rows="2" data-f="action">${esc(p.action)}</textarea>` : ""}
+        </span>
+        <button type="button" class="edit done" data-act="done" aria-label="Done editing">✓</button></div>`;
+    const edited = p.text !== p.orig;
+    return `<div class="b ${p.picked ? "" : "off"}" data-i="${i}">
+        <button type="button" class="cb ${p.picked ? "on" : ""}" data-act="toggle" aria-pressed="${p.picked}" aria-label="Include this point">${p.picked ? "✓" : ""}</button>
+        <span class="txt"><b>${esc(p.label)}:</b> ${esc(p.text)}
+          ${p.group === "improve" && p.action ? `<span class="act"><b>→ Recommended action:</b> ${esc(p.action)}</span>` : ""}
+          <span class="why">${p.why.slice(0, 3).map(w => `<i>${esc(w)}</i>`).join("")}${edited ? `<i class="ed">Edited</i>` : ""}</span></span>
+        <button type="button" class="edit" data-act="edit" aria-label="Edit this point">✎</button></div>`;
+  };
+  const group = (g, title) => {
+    const list = S.points.filter(p => p.group === g && (p.picked || S.points.indexOf(p) === S.editing));
+    return `<div class="grp ${g === "good" ? "good" : "imp"}"><div class="grp-t">${title}<span>${S.points.filter(p => p.group === g && p.picked).length} picked</span></div>
+      ${list.length ? list.map(pointHtml).join("") : `<div class="grp-empty">Nothing picked. Add one from the other notes below.</div>`}</div>`;
+  };
+  const others = S.points.filter((p, i) => !p.picked && i !== S.editing);
+  const byCentre = CENTRES.map(c => ({ c, ts: TEACHERS.filter(t => t.centre === c.name) }));
+  const sameCourse = shareTeachers().filter(t => t.course === a.course && t.email);
+  const sameCentre = shareTeachers().filter(t => t.centre === a.centre && t.email);
+  const allT = shareTeachers().filter(t => t.email);
+
+  const body = S.view === "sent" ? `
+    <div class="sh-done"><div class="sh-done-i">✓</div><div class="sh-title">Sent to ${S.sent} teacher${S.sent === 1 ? "" : "s"}</div>
+      <p>Each teacher got their own email, and a copy has gone to you. This audit now shows when it was shared.</p>
+      <button type="button" class="btn1" data-act="close">Done</button></div>`
+  : S.view === "preview" ? `<div class="sh-prev">${S.previewHtml ? `<iframe title="Email preview" srcdoc="${esc(S.previewHtml)}"></iframe>` : `<div class="empty">Loading preview…</div>`}</div>`
+  : `
+    <div class="step">
+      <div class="step-h"><h3><span class="num">1</span>Key points from the auditor's notes</h3><small>Untick, edit or add from the other notes.</small></div>
+      <div class="pickinfo">Picked from <b>${S.noteCount} note${S.noteCount === 1 ? "" : "s"}</b>. The most specific, useful observations come first.${S.genericCount ? ` <b>${S.genericCount}</b> ${S.genericCount === 1 ? "was" : "were"} left out as too generic.` : ""}</div>
+      ${group("good", "What worked well")}
+      ${group("improve", "Areas to strengthen")}
+      ${others.length || S.genericCount ? `<div class="others">
+        ${others.length ? `<div class="oth-h">Other notes you can add <span>${others.length}</span></div>${others.map(pointHtml).join("")}` : ""}
+        ${S.genericCount ? `<div class="oth-h" ${others.length ? 'style="margin-top:8px"' : ""}>Left out as too generic <span>${S.genericCount}</span></div>
+          <div class="gen">${(S.showGeneric ? S.generic : S.generic.slice(0, 5)).map(([t, n]) => `"${esc(t)}"${n > 1 ? " ×" + n : ""}`).join(" · ")}${
+            S.generic.length > 5 && !S.showGeneric ? ` · <button type="button" class="linkbtn" data-act="showgen">Show all</button>` : ""}</div>` : ""}
+      </div>` : ""}
+      <label class="tg" for="shNamed"><input type="checkbox" id="shNamed" ${S.named ? "checked" : ""}><span class="sw" aria-hidden="true"></span>
+        <span>Mention ${esc(a.teacher)} by name<small>${S.named ? `On: the email names ${esc(a.teacher)} as the teacher observed.` : `Off: the email says "a colleague's recent ${esc(a.course)} class at ${esc(a.centre)}" so the focus stays on the practice, not the person.`}</small></span></label>
+    </div>
+    <div class="step">
+      <div class="step-h"><h3><span class="num">2</span>Send to</h3><small>Each teacher gets their own email.</small></div>
+      <div class="quick">
+        ${sameCourse.length ? `<button type="button" class="q" data-pick="course">${esc(a.course)} teachers · ${sameCourse.length}</button>` : ""}
+        ${sameCentre.length ? `<button type="button" class="q" data-pick="centre">${esc(a.centre)} · ${sameCentre.length}</button>` : ""}
+        <button type="button" class="q" data-pick="all">All teachers · ${allT.length}</button>
+        ${rec ? `<button type="button" class="q" data-pick="clear">Clear</button>` : ""}
+      </div>
+      <div class="cols">${byCentre.filter(x => x.ts.length).map(({ c, ts }) => `
+        <div class="col"><div class="col-h"><span><small>${esc(c.city)}</small>${esc(c.name)}</span><button type="button" class="linkbtn all" data-centre="${esc(c.name)}">Select all</button></div>
+          ${ts.map(t => {
+            const self = t.name === a.teacher && t.centre === a.centre, noMail = !t.email, on = S.recipients.has(t.name);
+            return `<label class="t ${self || noMail ? "dis" : ""}"><input type="checkbox" data-teacher="${esc(t.name)}" ${on ? "checked" : ""} ${self || noMail ? "disabled" : ""}>
+              <span class="cb ${on ? "on" : ""}" aria-hidden="true">${on ? "✓" : ""}</span>${esc(t.name)}<small>${self ? "audited" : noMail ? "no email" : esc(shortCourse(t.course))}</small></label>`;
+          }).join("")}</div>`).join("")}</div>
+    </div>`;
+
+  root.innerHTML = `<div class="scrim" data-act="close"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+      <div class="sh-head"><div>
+          <div class="feyebrow">${S.view === "preview" ? "Email preview" : "Share insights"}</div>
+          <div class="sh-title" id="shTitle">${S.view === "preview" ? "This is what each teacher will get" : "Share learnings from this audit"}</div>
+          <div class="sh-sub">${esc(a.teacher)} · ${esc(a.course)} · ${esc(a.centre)} · ${esc(fmtDate(a.date))} · ${pctText(a.scorePct)}</div></div>
+        <button type="button" class="xbtn" data-act="close" aria-label="Close">×</button></div>
+      <div class="sh-body">${body}</div>
+      ${S.view === "sent" ? "" : `<div class="sh-foot">
+        <span class="sum">${S.error ? `<span class="sh-err">${esc(S.error)}</span>` : `<b>${picked} point${picked === 1 ? "" : "s"}</b> to <b>${rec} teacher${rec === 1 ? "" : "s"}</b> · a copy comes to you`}</span>
+        <span class="btns">${S.view === "preview"
+          ? `<button type="button" class="btn2" data-act="back">Back to editing</button>`
+          : `<button type="button" class="btn2" data-act="preview" ${picked ? "" : "disabled"}>Preview email</button>`}
+          <button type="button" class="btn1" data-act="send" ${picked && rec && !S.busy ? "" : "disabled"}>${S.busy ? "Sending…" : `Send to ${rec || ""} teacher${rec === 1 ? "" : "s"}`}</button></span>
+      </div>`}
+    </div>`;
+  if (S.editing != null) { const el = root.querySelector(".editing textarea"); if (el) el.focus(); }
+}
+const shortCourse = c => String(c || "").replace("South ", "S. ").replace("North ", "N. ").replace("Western ", "W. ");
+
+document.addEventListener("click", async e => {
+  if (!share) return;
+  const t = e.target.closest("[data-act],[data-pick],[data-centre]");
+  if (!t || !$("shareRoot").contains(t)) return;
+  const S = share, row = t.closest("[data-i]"), i = row ? +row.dataset.i : null;
+  S.error = "";
+  if (t.dataset.pick) {
+    const list = t.dataset.pick === "course" ? shareTeachers().filter(x => x.course === S.a.course)
+      : t.dataset.pick === "centre" ? shareTeachers().filter(x => x.centre === S.a.centre)
+      : t.dataset.pick === "all" ? shareTeachers() : [];
+    if (t.dataset.pick === "clear") S.recipients.clear();
+    list.filter(x => x.email).forEach(x => S.recipients.add(x.name));
+  } else if (t.dataset.centre) {
+    const ts = shareTeachers().filter(x => x.centre === t.dataset.centre && x.email);
+    const allOn = ts.every(x => S.recipients.has(x.name));
+    ts.forEach(x => allOn ? S.recipients.delete(x.name) : S.recipients.add(x.name));
+  } else switch (t.dataset.act) {
+    case "close": closeShare(); return;
+    case "toggle": S.points[i].picked = !S.points[i].picked; break;
+    case "edit": S.editing = i; break;
+    case "done": S.editing = null; break;
+    case "showgen": S.showGeneric = true; break;
+    case "back": S.view = "edit"; break;
+    case "preview":
+      S.editing = null; S.view = "preview"; S.previewHtml = ""; renderShare();
+      try { const out = await new Promise((res, rej) => App.ensureFresh(() => App.api("shareInsights", sharePayload(true)).then(res, rej)));
+        if (share !== S) return; S.previewHtml = out.html; }
+      catch (err) { S.view = "edit"; S.error = "Couldn't load the preview: " + err.message; }
+      break;
+    case "send":
+      if (!S.recipients.size || S.busy) return;
+      S.editing = null; S.busy = true; renderShare();
+      try { const out = await new Promise((res, rej) => App.ensureFresh(() => App.api("shareInsights", sharePayload(false)).then(res, rej)));
+        if (share !== S) return;
+        S.busy = false; S.view = "sent"; S.sent = out.sent;
+        (S.a.shares = S.a.shares || []).unshift({ at: new Date().toISOString().slice(0, 10), by: ctx.people[0].name, count: out.sent });
+        refresh();
+      } catch (err) { S.busy = false; S.error = "Couldn't send: " + err.message + " Nothing was lost; please try again."; }
+      break;
+  }
+  renderShare();
+});
+document.addEventListener("input", e => {
+  if (!share || !e.target.matches(".sh-in")) return;
+  const row = e.target.closest("[data-i]"); share.points[+row.dataset.i][e.target.dataset.f] = e.target.value;
+});
+document.addEventListener("change", e => {
+  if (!share) return;
+  if (e.target.id === "shNamed") { share.named = e.target.checked; renderShare(); }
+  else if (e.target.dataset.teacher) { e.target.checked ? share.recipients.add(e.target.dataset.teacher) : share.recipients.delete(e.target.dataset.teacher); renderShare(); }
+});
+document.addEventListener("keydown", e => { if (share && e.key === "Escape") closeShare(); });
+
+function shareBar(a) {
+  if (!canShare()) return "";
+  const key = auditKey(a); auditByKey[key] = a;
+  const sp = a.spotlight, nextRun = () => { const d = new Date(); if (d.getHours() >= 9) d.setDate(d.getDate() + 1); return fmtDate(d.toISOString().slice(0, 10)); };
+  const spot = !sp ? "" : sp.status === "Queued"
+    ? `<div class="spot-line q">⭐ <span>This class will be in the <b>Teaching Spotlight</b>, sent to all teachers at about 9 AM on ${esc(nextRun())}.</span><button type="button" class="linkbtn" data-spotcancel="${esc(key)}">Don't send</button></div>`
+    : sp.status === "Sent" ? `<div class="spot-line">⭐ Featured in the Teaching Spotlight. ${esc(sp.note || "")}</div>`
+    : `<div class="spot-line off">Spotlight ${esc(String(sp.status).toLowerCase())}${sp.note ? ": " + esc(sp.note) : ""}</div>`;
+  const log = (a.shares || []).map(s => `<div class="sent-line">Shared on ${esc(fmtDate(s.at))} with ${s.count} teacher${s.count == 1 ? "" : "s"} by ${esc(s.by)}</div>`).join("");
+  return `<div class="sharebar"><div><b>💡 Share learnings with other teachers</b><small>Turn this audit's notes into a short email of what worked well and what to strengthen.</small></div>
+    <button type="button" class="sbtn" data-share="${esc(key)}">Share insights</button></div>${spot}${log}`;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-share]"); if (b) { e.preventDefault(); openShare(b.dataset.share); } });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-spotcancel]"); if (!b) return;
+  e.preventDefault();
+  const a = auditByKey[b.dataset.spotcancel]; if (!a) return;
+  b.disabled = true; b.textContent = "Stopping…";
+  try {
+    await new Promise((res, rej) => App.ensureFresh(() => App.api("spotlightCancel", { auditKey: b.dataset.spotcancel }).then(res, rej)));
+    a.spotlight = { status: "Cancelled", note: "Stopped by " + ctx.people[0].name };
+    refresh();
+  } catch (err) { b.disabled = false; b.textContent = "Don't send"; alertLine(b, "Couldn't stop it: " + err.message); }
+});
+function alertLine(el, msg) { const d = document.createElement("div"); d.className = "spot-line off"; d.textContent = msg; el.closest(".spot-line").after(d); }
 
 document.addEventListener("click", e => { const p = $("lbInfoPop"); if (p && !e.target.closest(".bands-wrap")) { p.hidden = true; $("lbInfoBtn").setAttribute("aria-expanded", false); } });
 document.addEventListener("keydown", e => { const p = $("lbInfoPop"); if (p && e.key === "Escape") { p.hidden = true; $("lbInfoBtn").setAttribute("aria-expanded", false); } });

@@ -262,6 +262,7 @@ const App = (() => {
         autoReferral: sc.autoRefer ? "Yes" : "No", autoReferralReason: sc.autoReasons.join("; "),
         referredToAcademic: (sc.autoRefer || body.auditorReferral === "Yes") ? "Yes" : "No" };
       delete rec.idToken;
+      if (rec.scorePct >= 75 && rec.referredToAcademic !== "Yes") rec.spotlight = { status: "Queued" };
       db.push(rec); store.set(PREVIEW_DB_KEY, db);
       return { ok: true, audit: rec };
     }
@@ -274,6 +275,24 @@ const App = (() => {
       } else rows = [];
       rows.sort((a, b) => (b.date + b.batchTime).localeCompare(a.date + a.batchTime));
       return { ok: true, audits: rows };
+    }
+    if (action === "spotlightCancel") {
+      const rec = db.find(r => [r.date, r.batchTime, r.teacher, r.centre, r.auditor].join("|") === body.auditKey);
+      if (!rec || !rec.spotlight || rec.spotlight.status !== "Queued") throw new Error("This Spotlight has already been sent or stopped.");
+      rec.spotlight = { status: "Cancelled", note: "Stopped by " + session.name }; store.set(PREVIEW_DB_KEY, db);
+      return { ok: true };
+    }
+    if (action === "shareInsights") {
+      // Preview only: nothing is emailed. Shows a plain version of the email and records the share in this browser.
+      const li = (l, t, act) => `<li><b>${esc(l)}:</b> ${esc(t)}${act ? `<br><i>Recommended action: ${esc(act)}</i>` : ""}</li>`;
+      if (body.preview) return { ok: true, html: `<div style="font:15px/1.6 -apple-system,sans-serif;padding:20px;color:#1d1b20">
+        <p><b>Preview mode:</b> on the live site this shows the real email. Nothing is sent from preview.</p>
+        <p>Dear Ms. Teacher,</p><p>As part of our regular class audits, we look for best practices that every teacher may adopt…</p>
+        <p><b>What worked well</b></p><ul>${body.points.good.map(p => li(p.label, p.text)).join("")}</ul>
+        <p><b>Areas to strengthen</b></p><ul>${body.points.improve.map(p => li(p.label, p.text, p.action)).join("")}</ul></div>` };
+      const rec = db.find(r => [r.date, r.batchTime, r.teacher, r.centre, r.auditor].join("|") === body.auditKey);
+      if (rec) { (rec.shares = rec.shares || []).unshift({ at: new Date().toISOString().slice(0, 10), by: session.name, count: body.recipients.length }); store.set(PREVIEW_DB_KEY, db); }
+      return { ok: true, sent: body.recipients.length };
     }
     throw new Error("Unknown action " + action);
   }

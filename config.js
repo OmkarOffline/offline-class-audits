@@ -19,31 +19,33 @@ const CENTRES = [
 /* Everyone who can sign in. audit: "Auditor" fills audits; "Auditee" (teacher) only sees their scores.
    Keep in step with the "Offline Team" tab (the server reads that tab directly). */
 const TEAM = [
-  { name: "Omkar Shirsat",    role: "Head of Offline Operations", centre: ALL,             course: "",               email: "omkar@artiumacademy.com",          audit: "Auditor" },
-  { name: "Mahalakshmi R",    role: "Centre Manager",             centre: "Alwarpet",      course: "",               email: "mahalakshimi@artiumacademy.com",   audit: "Auditor" },
-  { name: "Padma Priya",      role: "Centre Manager",             centre: "Thoraipakkam",  course: "",               email: "padma@artiumacademy.com",          audit: "Auditor" },
-  { name: "Dipali Modhvadia", role: "Centre Manager",             centre: "Borewell Road", course: "",               email: "dipali@artiumacademy.com",         audit: "Auditor" },
-  { name: "Poojalakshmi R",   role: "Academic Counsellor",        centre: "Alwarpet",      course: "",               email: "poojalakshmi@artiumacademy.com",   audit: "Auditor" },
-  { name: "Devika Dev",       role: "Academic Counsellor",        centre: "Thoraipakkam",  course: "",               email: "devikadev@artiumacademy.com",   audit: "Auditor" },
-  { name: "Sneha KS",         role: "Academic Counsellor",        centre: "Borewell Road", course: "",               email: "sneha.ks@artiumacademy.com",       audit: "Auditor" },
-  { name: "Pooja Jagan",      role: "Teacher", centre: "Alwarpet",      course: "South Vocals",   email: "pooja.j@artiumacademy.com",       audit: "Auditee" },
-  { name: "Anila Raman",      role: "Teacher", centre: "Alwarpet",      course: "South Vocals",   email: "anila@artiumacademy.com",         audit: "Auditee" },
-  { name: "Rajasree Reghu",   role: "Teacher", centre: "Alwarpet",      course: "South Vocals",   email: "rajasree@artiumacademy.com",      audit: "Auditee" },
-  { name: "Vishnu Prakash",   role: "Teacher", centre: "Alwarpet",      course: "South Vocals",   email: "vishnu@artiumacademy.com",        audit: "Auditee" },
-  { name: "Suriya Prakash",   role: "Teacher", centre: "Alwarpet",      course: "Keyboard",       email: "suriyaprakash@artiumacademy.com", audit: "Auditee" },
-  { name: "Boja Rajan",       role: "Teacher", centre: "Alwarpet",      course: "Guitar",         email: "boja@artiumacademy.com",          audit: "Auditee" },
-  { name: "Alex George",      role: "Teacher", centre: "Thoraipakkam",  course: "South Vocals",   email: "alex@artiumacademy.com",          audit: "Auditee" },
-  { name: "Sobitha Baburaj",  role: "Teacher", centre: "Thoraipakkam",  course: "South Vocals",   email: "sobitha@artiumacademy.com",       audit: "Auditee" },
-  { name: "Jisna Manoj",      role: "Teacher", centre: "Thoraipakkam",  course: "South Vocals",   email: "",                                audit: "Auditee" },
-  { name: "Dharshana V",      role: "Teacher", centre: "Thoraipakkam",  course: "South Vocals",   email: "",                                audit: "Auditee" },
-  { name: "Shraddha Pakhare", role: "Teacher", centre: "Thoraipakkam",  course: "Western Vocals", email: "",                                audit: "Auditee" },
-  { name: "Balu Mungali",     role: "Teacher", centre: "Thoraipakkam",  course: "Keyboard",       email: "balu@artiumacademy.com",          audit: "Auditee" },
-  { name: "Siva Shanker",     role: "Teacher", centre: "Thoraipakkam",  course: "Guitar",         email: "siva@artiumacademy.com",          audit: "Auditee" },
-  { name: "Prachita Patil",   role: "Teacher", centre: "Borewell Road", course: "North Vocals",   email: "prachita.p@artiumacademy.com",    audit: "Auditee" },
-  { name: "Vrinda Pillai",    role: "Teacher", centre: "Borewell Road", course: "South Vocals",   email: "vrinda@artiumacademy.com",        audit: "Auditee" },
-  { name: "Konaok Phom",      role: "Teacher", centre: "Borewell Road", course: "Western Vocals", email: "konaok@artiumacademy.com",        audit: "Auditee" },
-  { name: "Joel Devraj",      role: "Teacher", centre: "Borewell Road", course: "Keyboard",       email: "joel@artiumacademy.com",          audit: "Auditee" },
-  { name: "Gagan Kumar",      role: "Teacher", centre: "Borewell Road", course: "Guitar",         email: "gagan@artiumacademy.com",         audit: "Auditee" }
+  { name: "Omkar Shirsat", role: "Head of Offline Operations", centre: ALL, course: "", email: "omkar@artiumacademy.com", audit: "Auditor" },
+  { name: "Padma Priya", role: "Centre Manager", centre: "Alwarpet", course: "", email: "padma@artiumacademy.com", audit: "Auditor" },
+  { name: "Padma Priya", role: "Centre Manager", centre: "Thoraipakkam", course: "", email: "padma@artiumacademy.com", audit: "Auditor" },
+  { name: "Abhinaya", role: "Centre Manager", centre: "Alwarpet", course: "", email: "abinaya@artiumacademy.com", audit: "Auditor" },
+  { name: "Aakarshini V", role: "Centre Manager", centre: "Thoraipakkam", course: "", email: "aakarshini@artiumacademy.com", audit: "Auditor" },
+  { name: "Dipali Modhvadia", role: "Centre Manager", centre: "Borewell Road", course: "", email: "dipali@artiumacademy.com", audit: "Auditor" },
+  { name: "Poojalakshmi R", role: "Academic Counsellor", centre: "Alwarpet", course: "", email: "poojalakshmi@artiumacademy.com", audit: "Auditor" },
+  { name: "Devika Dev", role: "Academic Counsellor", centre: "Thoraipakkam", course: "", email: "devikadev@artiumacademy.com", audit: "Auditor" },
+  { name: "Sneha KS", role: "Academic Counsellor", centre: ALL, course: "", email: "sneha.ks@artiumacademy.com", audit: "Auditor" },
+  { name: "Pooja Jagan", role: "Teacher", centre: "Alwarpet", course: "South Vocals", email: "pooja.j@artiumacademy.com", audit: "Auditee" },
+  { name: "Anila Raman", role: "Teacher", centre: "Alwarpet", course: "South Vocals", email: "anila@artiumacademy.com", audit: "Auditee" },
+  { name: "Rajasree Reghu", role: "Teacher", centre: "Alwarpet", course: "South Vocals", email: "rajasree@artiumacademy.com", audit: "Auditee" },
+  { name: "Vishnu Prakash", role: "Teacher", centre: "Alwarpet", course: "South Vocals", email: "vishnu@artiumacademy.com", audit: "Auditee" },
+  { name: "Suriya Prakash", role: "Teacher", centre: "Alwarpet", course: "Keyboard", email: "suriyaprakash@artiumacademy.com", audit: "Auditee" },
+  { name: "Boja Rajan", role: "Teacher", centre: "Alwarpet", course: "Guitar", email: "boja@artiumacademy.com", audit: "Auditee" },
+  { name: "Alex George", role: "Teacher", centre: "Thoraipakkam", course: "South Vocals", email: "alex@artiumacademy.com", audit: "Auditee" },
+  { name: "Sobitha Baburaj", role: "Teacher", centre: "Thoraipakkam", course: "South Vocals", email: "sobitha@artiumacademy.com", audit: "Auditee" },
+  { name: "Jisna Manoj", role: "Teacher", centre: "Thoraipakkam", course: "South Vocals", email: "jisna@artiumacademy.com", audit: "Auditee" },
+  { name: "Dharshana V", role: "Teacher", centre: "Thoraipakkam", course: "South Vocals", email: "dharshana@artiumacademy.com", audit: "Auditee" },
+  { name: "Shraddha Billore", role: "Teacher", centre: "Thoraipakkam", course: "Western Vocals", email: "shraddha.b@artiumacademy.com", audit: "Auditee" },
+  { name: "Balu Mungali", role: "Teacher", centre: "Thoraipakkam", course: "Keyboard", email: "balu@artiumacademy.com", audit: "Auditee" },
+  { name: "Siva Shanker", role: "Teacher", centre: "Thoraipakkam", course: "Guitar", email: "siva@artiumacademy.com", audit: "Auditee" },
+  { name: "Prachita Patil", role: "Teacher + Auditor", centre: "Borewell Road", course: "North Vocals", email: "prachita.p@artiumacademy.com", audit: "Auditee" },
+  { name: "Vrinda Pillai", role: "Teacher", centre: "Borewell Road", course: "South Vocals", email: "vrinda@artiumacademy.com", audit: "Auditee" },
+  { name: "Konaok Phom", role: "Teacher", centre: "Borewell Road", course: "Western Vocals", email: "konaok@artiumacademy.com", audit: "Auditee" },
+  { name: "Joel Devraj", role: "Teacher", centre: "Borewell Road", course: "Keyboard", email: "joel@artiumacademy.com", audit: "Auditee" },
+  { name: "Gagan Kumar", role: "Teacher", centre: "Borewell Road", course: "Guitar", email: "gagan@artiumacademy.com", audit: "Auditee" }
 ];
 /* Read-only reviewers: Academics Team + Teacher Training Team tabs. They can sign in and see every
    centre's scores but can't fill audits. Keep in step with those tabs (the server reads them directly). */
@@ -59,6 +61,8 @@ TEAM.push(
   { name: "Vedashree Juvekar",    role: "Teacher Trainer",         centre: ALL, course: "Western Vocals | Guitar | Keyboard",  email: "vedashree@artiumacademy.com", audit: "Reviewer" },
   { name: "Sony S",               role: "Teacher Trainer",         centre: ALL, course: "South Vocals | North Vocals",         email: "sony@artiumacademy.com",      audit: "Reviewer" }
 );
+/* A teacher whose Functional Role says "Teacher + Auditor" can also fill audits at their centre (but not of their own classes). */
+TEAM.filter(p => p.audit === "Auditee" && /auditor/i.test(p.role)).forEach(p => TEAM.push({ ...p, audit: "Auditor" }));
 const AUDITORS = TEAM.filter(p => p.audit === "Auditor");
 const REVIEWERS = TEAM.filter(p => p.audit === "Reviewer");
 const TEACHERS = TEAM.filter(p => p.audit === "Auditee");
@@ -157,3 +161,36 @@ const RATINGS = [
   { v: "0",  label: "Not observed" },
   { v: "NA", label: "Not applicable", short: "N/A" }
 ];
+
+/* =========================================================
+   SHARE INSIGHTS — turn an audit's notes into a learning email for other teachers
+   ========================================================= */
+// Who sees the "Share insights" button. The server checks the same list (SHARE_INSIGHTS_BY in Code.gs).
+const SHARE_INSIGHTS_BY = ["Omkar Shirsat", "Dipali Modhvadia", "Padma Priya"];
+// How many points are picked automatically for each group (what worked well / areas to strengthen).
+const SHARE_PICK_PER_GROUP = 3;
+// For each checklist item: a short heading, the recommended action, and the "what to avoid" heading used in Classroom lessons.
+const INSIGHT_TEXT = {
+  A1: { label: "Starting on time", action: "Always start and end classes on time.", avoid: "Starting late" },
+  A2: { label: "Learning resources", action: "Have the resources ready and use them in class.", avoid: "Resources missing or unused" },
+  B1: { label: "Recap of the previous class", action: "Begin each class by recapping the previous one.", avoid: "No recap of the previous class" },
+  B2: { label: "Homework check-in", action: "Check each learner's homework at the start of class.", avoid: "Skipping the homework check-in" },
+  B3: { label: "Today's learning objective", action: "State today's learning objective at the start.", avoid: "No learning objective for the day" },
+  C1: { label: "Greeting learners by name", action: "Greet every learner by name.", avoid: "Not greeting learners by name" },
+  C2: { label: "Patience with mistakes", action: "Stay patient and let learners try again.", avoid: "Impatience with mistakes" },
+  D1: { label: "Demonstrating first", action: "Demonstrate first, then let learners try.", avoid: "Not demonstrating first" },
+  D2: { label: "Adapting when a learner struggles", action: "When a learner struggles, change your approach.", avoid: "Not adapting when a learner struggles" },
+  D3: { label: "Checking understanding", action: "Ask learners to show it back instead of asking \"understood?\"", avoid: "Not checking understanding" },
+  D4: { label: "Supervising practice time", action: "Supervise actively during practice time.", avoid: "Leaving practice time unsupervised" },
+  D5: { label: "Individual attention", action: "Give every learner an individual turn.", avoid: "Learners missing individual attention" },
+  D6: { label: "No idle time", action: "Keep every learner engaged throughout the class.", avoid: "Learners waiting with nothing to do" },
+  E1: { label: "Encouraging feedback", action: "Encourage first, then correct.", avoid: "Discouraging feedback" },
+  E2: { label: "Specific feedback", action: "Make feedback specific.", avoid: "Moving on without specific feedback" },
+  F1: { label: "Learners doing, not watching", action: "Let learners do most of the singing or playing.", avoid: "Learners watching more than doing" },
+  F2: { label: "Learners asking questions", action: "Encourage learners to ask questions.", avoid: "Learners not asking questions" },
+  G1: { label: "A visible win", action: "End every class with a visible win.", avoid: "No visible win by the end of class" },
+  G2: { label: "Recap at the end", action: "Recap what was covered before the class ends.", avoid: "No recap at the end" },
+  G3: { label: "Practice plan", action: "Go through the practice plan with each learner.", avoid: "No practice plan discussed" },
+  H1: { label: "Learners explaining today's learning", action: "Make sure learners can explain what they learned.", avoid: "Learners unable to explain the day's learning" },
+  H2: { label: "Learners knowing what to practise", action: "Make sure learners know what to practise at home.", avoid: "Learners unsure what to practise" }
+};
